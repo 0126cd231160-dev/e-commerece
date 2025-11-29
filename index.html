@@ -1,0 +1,445 @@
+import React, { useState, useMemo, useCallback } from 'react';
+import { ShoppingCart, User, Search, ChevronRight, X, Minus, Plus } from 'lucide-react';
+
+
+const MOCK_PRODUCTS = [
+  { id: 1, name: 'Wireless Mechanical Keyboard', category: 'Electronics', price: 129.99, rating: 4.8, stock: 15, imageUrl: 'https://placehold.co/400x300/1e293b/ffffff?text=Keyboard' },
+  { id: 2, name: 'Ergonomic Desk Chair', category: 'Furniture', price: 349.50, rating: 4.6, stock: 5, imageUrl: 'https://placehold.co/400x300/475569/ffffff?text=Chair' },
+  { id: 3, name: 'Noise-Cancelling Headphones', category: 'Electronics', price: 299.00, rating: 4.9, stock: 22, imageUrl: 'https://placehold.co/400x300/1e293b/ffffff?text=Headphones' },
+  { id: 4, name: 'Bamboo Coffee Table', category: 'Furniture', price: 89.99, rating: 4.2, stock: 30, imageUrl: 'https://placehold.co/400x300/475569/ffffff?text=Table' },
+  { id: 5, name: 'Portable SSD 1TB', category: 'Electronics', price: 99.99, rating: 4.7, stock: 50, imageUrl: 'https://placehold.co/400x300/1e293b/ffffff?text=SSD' },
+  { id: 6, name: 'Smart Watch Series X', category: 'Wearables', price: 199.99, rating: 4.5, stock: 12, imageUrl: 'https://placehold.co/400x300/0f172a/ffffff?text=Smart+Watch' },
+];
+
+const CATEGORIES = ['All', 'Electronics', 'Furniture', 'Wearables'];
+
+
+const formatCurrency = (amount) => `$${amount.toFixed(2)}`;
+const App = () => {
+  const [currentPage, setCurrentPage] = useState('products'); // 'products', 'cart', 'checkout', 'confirmation'
+  const [cart, setCart] = useState([]); // [{productId, quantity}]
+  const [filters, setFilters] = useState({
+    category: 'All',
+    search: '',
+  });
+
+  
+  const cartItemCount = useMemo(() => cart.reduce((total, item) => total + item.quantity, 0), [cart]);
+
+  const handleAddToCart = useCallback((product) => {
+    setCart(prevCart => {
+      const existingItem = prevCart.find(item => item.productId === product.id);
+      if (existingItem) {
+        return prevCart.map(item =>
+          item.productId === product.id ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      }
+      return [...prevCart, { productId: product.id, quantity: 1 }];
+    });
+  }, []);
+
+  const updateCartQuantity = useCallback((productId, change) => {
+    setCart(prevCart => {
+      const newCart = prevCart.map(item =>
+        item.productId === productId ? { ...item, quantity: item.quantity + change } : item
+      ).filter(item => item.quantity > 0);
+      return newCart;
+    });
+  }, []);
+
+  const removeItemFromCart = useCallback((productId) => {
+    setCart(prevCart => prevCart.filter(item => item.productId !== productId));
+  }, []);
+
+  // Calculate cart totals
+  const cartDetails = useMemo(() => {
+    const items = cart.map(cartItem => {
+      const product = MOCK_PRODUCTS.find(p => p.id === cartItem.productId);
+      const lineTotal = product.price * cartItem.quantity;
+      return { ...product, quantity: cartItem.quantity, lineTotal };
+    });
+
+    const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
+    const shipping = subtotal > 100 ? 0 : 15.00;
+    const taxRate = 0.08;
+    const tax = subtotal * taxRate;
+    const total = subtotal + shipping + tax;
+
+    return { items, subtotal, shipping, tax, total };
+  }, [cart]);
+
+  // --- FILTERING LOGIC ---
+  const handleFilterChange = useCallback((key, value) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
+  }, []);
+
+  const filteredProducts = useMemo(() => {
+    let list = MOCK_PRODUCTS;
+
+    if (filters.category !== 'All') {
+      list = list.filter(p => p.category === filters.category);
+    }
+
+    if (filters.search) {
+      const searchLower = filters.search.toLowerCase();
+      list = list.filter(p => p.name.toLowerCase().includes(searchLower) || p.category.toLowerCase().includes(searchLower));
+    }
+
+    return list;
+  }, [filters]);
+
+  
+
+  const Header = () => (
+    <header className="sticky top-0 z-50 bg-white shadow-lg">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+        <h1 className="text-2xl font-extrabold text-indigo-600 cursor-pointer" onClick={() => setCurrentPage('products')}>
+          SwiftMart
+        </h1>
+        <nav className="flex items-center space-x-6">
+          <button className="text-gray-600 hover:text-indigo-600 transition duration-150 p-2 rounded-full hidden sm:block">
+            <User className="h-6 w-6" />
+          </button>
+          <div className="relative cursor-pointer" onClick={() => setCurrentPage('cart')}>
+            <ShoppingCart className="h-6 w-6 text-gray-600 hover:text-indigo-600" />
+            {cartItemCount > 0 && (
+              <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full">
+                {cartItemCount}
+              </span>
+            )}
+          </div>
+        </nav>
+      </div>
+    </header>
+  );
+
+  const ProductCard = ({ product }) => (
+    <div className="bg-white rounded-xl shadow-lg hover:shadow-xl transition duration-300 overflow-hidden flex flex-col">
+      <img
+        src={product.imageUrl}
+        alt={product.name}
+        className="h-48 w-full object-cover"
+        onError={(e) => { e.target.onerror = null; e.target.src = `https://placehold.co/400x300/4f46e5/ffffff?text=${encodeURIComponent(product.name)}`; }}
+      />
+      <div className="p-4 flex flex-col flex-grow">
+        <p className="text-sm text-indigo-600 font-semibold">{product.category}</p>
+        <h3 className="text-lg font-bold text-gray-800 mt-1 flex-grow">{product.name}</h3>
+        <div className="mt-2 flex justify-between items-center">
+          <p className="text-xl font-extrabold text-gray-900">{formatCurrency(product.price)}</p>
+          <div className="text-sm text-yellow-500 font-medium">
+            {product.rating} ★
+          </div>
+        </div>
+        <button
+          onClick={() => handleAddToCart(product)}
+          disabled={product.stock === 0}
+          className={`mt-4 w-full py-2 rounded-lg font-semibold transition duration-200 ${
+            product.stock > 0
+              ? 'bg-indigo-600 text-white hover:bg-indigo-700 active:bg-indigo-800 shadow-md'
+              : 'bg-gray-400 text-gray-700 cursor-not-allowed'
+          }`}
+        >
+          {product.stock > 0 ? 'Add to Cart' : 'Out of Stock'}
+        </button>
+      </div>
+    </div>
+  );
+
+  const CartItem = ({ item, removeItem, updateQuantity }) => {
+    const product = MOCK_PRODUCTS.find(p => p.id === item.productId);
+    if (!product) return null;
+
+    return (
+      <div className="flex items-center p-4 bg-white rounded-lg shadow-sm mb-4">
+        <img
+          src={product.imageUrl}
+          alt={product.name}
+          className="w-16 h-16 object-cover rounded-md mr-4"
+          onError={(e) => { e.target.onerror = null; e.target.src = `https://placehold.co/64x64/4f46e5/ffffff?text=${encodeURIComponent(product.name)}`}}
+        />
+        <div className="flex-grow">
+          <h4 className="font-semibold text-gray-800">{product.name}</h4>
+          <p className="text-indigo-600 font-medium">{formatCurrency(product.price)}</p>
+        </div>
+        <div className="flex items-center space-x-2 border rounded-lg p-1 mr-4">
+          <button
+            onClick={() => updateQuantity(item.productId, -1)}
+            className="text-gray-600 hover:text-red-500 p-1"
+          >
+            <Minus className="w-4 h-4" />
+          </button>
+          <span className="font-medium text-gray-700 w-5 text-center">{item.quantity}</span>
+          <button
+            onClick={() => updateQuantity(item.productId, 1)}
+            disabled={item.quantity >= product.stock}
+            className={`p-1 ${item.quantity >= product.stock ? 'text-gray-400 cursor-not-allowed' : 'text-gray-600 hover:text-green-500'}`}
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+        </div>
+        <button onClick={() => removeItem(item.productId)} className="text-gray-500 hover:text-red-600 transition">
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+    );
+  };
+
+  const CheckoutSummary = ({ details }) => (
+    <div className="p-6 bg-white rounded-xl shadow-lg border border-gray-100">
+      <h3 className="text-xl font-bold text-gray-800 mb-4 border-b pb-2">Order Summary</h3>
+      <div className="space-y-2 text-gray-600">
+        <div className="flex justify-between">
+          <span>Subtotal ({details.items.length} items)</span>
+          <span>{formatCurrency(details.subtotal)}</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Shipping</span>
+          <span>{details.shipping === 0 ? 'Free' : formatCurrency(details.shipping)}</span>
+        </div>
+        <div className="flex justify-between border-b pb-2">
+          <span>Estimated Tax (8%)</span>
+          <span>{formatCurrency(details.tax)}</span>
+        </div>
+        <div className="flex justify-between pt-2 text-xl font-extrabold text-gray-900">
+          <span>Order Total</span>
+          <span>{formatCurrency(details.total)}</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  // --- PAGE VIEWS ---
+
+  const ProductsPage = () => (
+    <div className="p-4 sm:p-8">
+      <h2 className="text-3xl font-bold text-gray-900 mb-6">Product Catalog</h2>
+
+      {/* Filter and Search Bar */}
+      <div className="flex flex-col md:flex-row gap-4 mb-8 p-4 bg-indigo-50 rounded-xl shadow-inner">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search products..."
+            value={filters.search}
+            onChange={(e) => handleFilterChange('search', e.target.value)}
+            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150"
+          />
+        </div>
+        <select
+          value={filters.category}
+          onChange={(e) => handleFilterChange('category', e.target.value)}
+          className="py-2 px-4 border border-gray-300 rounded-lg bg-white focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 md:w-48"
+        >
+          {CATEGORIES.map(cat => (
+            <option key={cat} value={cat}>{cat}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Product Grid */}
+      {filteredProducts.length === 0 ? (
+        <div className="text-center p-10 bg-white rounded-xl shadow-md">
+          <p className="text-xl text-gray-500">No products found matching your criteria.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {filteredProducts.map(product => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const CartPage = () => (
+    <div className="p-4 sm:p-8 max-w-5xl mx-auto">
+      <h2 className="text-3xl font-bold text-gray-900 mb-6">Your Shopping Cart</h2>
+      {cartDetails.items.length === 0 ? (
+        <div className="text-center p-16 bg-white rounded-xl shadow-lg border-2 border-dashed border-gray-300">
+          <ShoppingCart className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+          <p className="text-xl text-gray-600 mb-4">Your cart is empty!</p>
+          <button
+            onClick={() => setCurrentPage('products')}
+            className="bg-indigo-600 text-white font-semibold py-2 px-6 rounded-lg hover:bg-indigo-700 transition duration-150 shadow-md"
+          >
+            Start Shopping
+          </button>
+        </div>
+      ) : (
+        <div className="lg:grid lg:grid-cols-3 lg:gap-8">
+          <div className="lg:col-span-2">
+            {cartDetails.items.map(item => (
+              <CartItem
+                key={item.id}
+                item={item}
+                removeItem={removeItemFromCart}
+                updateQuantity={updateCartQuantity}
+              />
+            ))}
+          </div>
+          <div className="lg:col-span-1 mt-6 lg:mt-0">
+            <CheckoutSummary details={cartDetails} />
+            <button
+              onClick={() => setCurrentPage('checkout')}
+              className="mt-6 w-full py-3 bg-green-600 text-white font-bold text-lg rounded-xl hover:bg-green-700 transition duration-150 shadow-lg flex items-center justify-center space-x-2"
+            >
+              <span>Proceed to Checkout</span>
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const CheckoutPage = () => {
+    const [step, setStep] = useState(1); // 1: Shipping, 2: Payment
+    const [formData, setFormData] = useState({ name: '', address: '', email: '', cardNumber: '4242 xxxx xxxx 4242', expiry: '12/26', cvv: '123' });
+    const [error, setError] = useState('');
+
+    const handleChange = (e) => {
+      setFormData({ ...formData, [e.target.name]: e.target.value });
+    };
+
+    const handleNextStep = () => {
+      setError('');
+      if (step === 1) {
+        if (!formData.name || !formData.address || !formData.email) {
+          setError('Please fill in all shipping details.');
+          return;
+        }
+        setStep(2);
+      } else if (step === 2) {
+        // Simulate payment processing (Server-side step)
+        if (!formData.cardNumber || !formData.expiry || !formData.cvv) {
+          setError('Please fill in all payment details.');
+          return;
+        }
+        // In a real app: Send token to Node.js backend here.
+        // On success:
+        setCart([]); // Clear cart
+        setCurrentPage('confirmation');
+      }
+    };
+
+    const renderStepContent = () => {
+      switch (step) {
+        case 1:
+          return (
+            <div className="space-y-4">
+              <h3 className="text-2xl font-semibold text-gray-700">1. Shipping Information</h3>
+              <input type="text" name="name" placeholder="Full Name" value={formData.name} onChange={handleChange} className="w-full p-3 border rounded-lg focus:ring-indigo-500 focus:border-indigo-500" />
+              <input type="email" name="email" placeholder="Email Address" value={formData.email} onChange={handleChange} className="w-full p-3 border rounded-lg focus:ring-indigo-500 focus:border-indigo-500" />
+              <textarea name="address" placeholder="Shipping Address" value={formData.address} onChange={handleChange} rows="3" className="w-full p-3 border rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+            </div>
+          );
+        case 2:
+          return (
+            <div className="space-y-4">
+              <h3 className="text-2xl font-semibold text-gray-700">2. Payment Details (Simulated)</h3>
+              <div className="bg-yellow-50 border-l-4 border-yellow-400 p-3 rounded-md text-sm text-yellow-800">
+                This is a simulated payment form. No real transaction will occur.
+              </div>
+              <input type="text" name="cardNumber" placeholder="Card Number" value={formData.cardNumber} onChange={handleChange} className="w-full p-3 border rounded-lg focus:ring-indigo-500 focus:border-indigo-500" />
+              <div className="flex space-x-4">
+                <input type="text" name="expiry" placeholder="MM/YY" value={formData.expiry} onChange={handleChange} className="w-1/2 p-3 border rounded-lg focus:ring-indigo-500 focus:border-indigo-500" />
+                <input type="text" name="cvv" placeholder="CVV" value={formData.cvv} onChange={handleChange} className="w-1/2 p-3 border rounded-lg focus:ring-indigo-500 focus:border-indigo-500" />
+              </div>
+            </div>
+          );
+        default:
+          return null;
+      }
+    };
+
+    return (
+      <div className="p-4 sm:p-8 max-w-4xl mx-auto">
+        <h2 className="text-3xl font-bold text-gray-900 mb-8">Secure Checkout</h2>
+        <div className="lg:grid lg:grid-cols-5 lg:gap-8">
+          {/* Checkout Steps */}
+          <div className="lg:col-span-3 bg-white p-6 rounded-xl shadow-lg">
+            {renderStepContent()}
+
+            {error && (
+              <div className="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg">
+                {error}
+              </div>
+            )}
+
+            <div className="flex justify-between mt-6">
+              <button
+                onClick={() => step === 1 ? setCurrentPage('cart') : setStep(1)}
+                className="py-2 px-4 text-indigo-600 border border-indigo-600 rounded-lg hover:bg-indigo-50 transition duration-150 font-semibold"
+              >
+                {step === 1 ? '← Back to Cart' : '← Back to Shipping'}
+              </button>
+              <button
+                onClick={handleNextStep}
+                className={`py-2 px-6 rounded-lg font-bold text-white transition duration-150 shadow-md ${
+                  step === 1 ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-green-600 hover:bg-green-700'
+                }`}
+              >
+                {step === 1 ? 'Continue to Payment →' : 'Simulate Order Placement'}
+              </button>
+            </div>
+          </div>
+
+          {/* Order Summary */}
+          <div className="lg:col-span-2 mt-8 lg:mt-0">
+            <CheckoutSummary details={cartDetails} />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const ConfirmationPage = () => (
+    <div className="p-4 sm:p-8 max-w-3xl mx-auto text-center h-[60vh] flex flex-col justify-center">
+      <div className="bg-white p-10 rounded-xl shadow-2xl border-t-8 border-indigo-600">
+        <svg className="w-20 h-20 text-green-500 mx-auto mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <h2 className="text-4xl font-extrabold text-gray-900 mb-4">Order Placed Successfully!</h2>
+        <p className="text-xl text-gray-600 mb-6">
+          Thank you for your simulated purchase. A confirmation email has been sent.
+        </p>
+        <p className="text-sm text-gray-500 mb-8">
+          (Note: This transaction was purely client-side simulation based on the MERN architectural plan.)
+        </p>
+        <button
+          onClick={() => setCurrentPage('products')}
+          className="bg-indigo-600 text-white font-semibold py-3 px-8 rounded-full hover:bg-indigo-700 transition duration-200 shadow-lg"
+        >
+          Continue Shopping
+        </button>
+      </div>
+    </div>
+  );
+
+  
+  const renderPage = () => {
+    switch (currentPage) {
+      case 'cart':
+        return <CartPage />;
+      case 'checkout':
+        return <CheckoutPage />;
+      case 'confirmation':
+        return <ConfirmationPage />;
+      case 'products':
+      default:
+        return <ProductsPage />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 font-sans">
+      <Header />
+      <main className="pb-12">
+        {renderPage()}
+      </main>
+    </div>
+  );
+};
+
+export default App;
